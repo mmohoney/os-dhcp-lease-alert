@@ -1,2 +1,3 @@
 #!/bin/sh
 service configd restart
+if [ -f /usr/local/etc/rc.configure_plugins ]; then /usr/local/etc/rc.configure_plugins POST_DEINSTALL; fi

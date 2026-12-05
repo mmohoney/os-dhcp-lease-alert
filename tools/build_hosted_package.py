@@ -123,6 +123,9 @@ def main():
             vendor = plugins/'vendor/dhcp-lease-alert-repo'
             bootstrap(vendor, 'https://mmohoney.github.io/os-dhcp-lease-alert',
                       '634510+mmohoney@users.noreply.github.com', public_key, version)
+            # Stock FreeBSD pkg supports @sample; @shadow is OPNsense-specific.
+            shadow = vendor/'src/etc/pkg/repos/dhcpleasealert.conf.shadow'
+            shadow.rename(shadow.with_suffix('.sample'))
             run('make', '-C', str(vendor), 'package', 'PLUGIN_DEVEL=', 'PLUGIN_NO_ABI=yes',
                 'PLUGIN_ABI='+args.series, 'PLUGIN_PHP=84', 'PLUGIN_PYTHON=311',
                 'PKGDIR='+str(repo))
