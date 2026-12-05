@@ -123,7 +123,7 @@ def main():
         conf = temporary/'repo-config'
         conf.mkdir()
         (conf/'validation.conf').write_text('validation: '+json.dumps({
-            'url': repo.as_uri(), 'enabled': True, 'signature_type': 'pubkey',
+            'url': 'file://'+str(repo), 'enabled': True, 'signature_type': 'pubkey',
             'pubkey': str(output/'repo.pub')})+'\n')
         run('pkg', '-o', 'REPOS_DIR='+str(conf), '-o', 'PKG_DBDIR='+str(temporary/'pkg-db'),
             'update', '-f', '-r', 'validation')
