@@ -1,0 +1,7 @@
+<acl>
+  <page-services-dhcpleasealert>
+    <name>Services: DHCP Lease Alert</name>
+    <description>Configure DHCP discovery and SMTP credentials</description>
+    <patterns><pattern>services_dhcpleasealert.php*</pattern></patterns>
+  </page-services-dhcpleasealert>
+</acl>

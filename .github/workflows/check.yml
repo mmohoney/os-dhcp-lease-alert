@@ -1,0 +1,18 @@
+name: Source checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Python, PHP, shell and XML checks
+        run: |
+          python3 tools/check_structure.py
+          python3 -m unittest discover -s tests -v
+          php -l src/www/services_dhcpleasealert.php
+          php -l src/etc/inc/plugins.inc.d/dhcpleasealert.inc
+          for script in install.sh uninstall.sh validate.sh +POST_INSTALL +PRE_DEINSTALL +POST_DEINSTALL src/etc/rc.d/dhcpleasealert src/etc/rc.syshook.d/start/95-dhcpleasealert; do
+            sh -n "$script"
+          done

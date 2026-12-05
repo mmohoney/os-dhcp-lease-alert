@@ -1,0 +1,4 @@
+#!/bin/sh
+chmod 755 /usr/local/etc/rc.d/dhcpleasealert /usr/local/etc/rc.syshook.d/start/95-dhcpleasealert
+service configd restart
+/usr/local/etc/rc.d/dhcpleasealert onestart

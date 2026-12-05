@@ -1,0 +1,3 @@
+Detect previously unseen DHCPv4 devices and send email notifications.
+Supports Dnsmasq, Kea memfile and ISC DHCP, with persistent device history,
+silent initial baseline, SMTP TLS, and a settings page.

@@ -1,0 +1,87 @@
+name: Advanced - self-hosted signed repository
+on:
+  workflow_dispatch:
+    inputs:
+      series:
+        description: Target OPNsense series (must match the build VM)
+        required: true
+        type: string
+      plugins_ref:
+        description: Full commit SHA from opnsense/plugins for the target release
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: signed-repository
+  cancel-in-progress: false
+jobs:
+  build:
+    permissions:
+      contents: read
+      pages: read
+    runs-on: [self-hosted, linux, opnsense-build]
+    environment: package-build
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Stage source and build on the dedicated VM
+        env:
+          BUILD_HOST: ${{ secrets.BUILD_HOST }}
+          BUILD_USER: ${{ secrets.BUILD_USER }}
+          BUILD_SSH_KEY: ${{ secrets.BUILD_SSH_KEY }}
+          BUILD_KNOWN_HOSTS: ${{ secrets.BUILD_KNOWN_HOSTS }}
+          SERIES: ${{ inputs.series }}
+          PLUGINS_REF: ${{ inputs.plugins_ref }}
+          BASE_URL: ${{ vars.PACKAGE_BASE_URL }}
+          MAINTAINER: ${{ vars.PACKAGE_MAINTAINER }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'tools')
+          from build_repository import validate
+          validate(os.environ['SERIES'], os.environ['PLUGINS_REF'], os.environ['BASE_URL'], os.environ['MAINTAINER'])
+          import json, re
+          for name in ('BUILD_HOST', 'BUILD_USER'):
+              assert re.fullmatch(r'[a-zA-Z0-9_.-]+', os.environ[name]), 'Invalid build SSH destination'
+          with open('.build-config.json', 'w') as f:
+              json.dump({k: os.environ[k] for k in ('SERIES', 'PLUGINS_REF', 'BASE_URL', 'MAINTAINER')}, f)
+          PY
+          ssh_dir=$(mktemp -d "$RUNNER_TEMP/dhcpleasealert.XXXXXXXX")
+          chmod 700 "$ssh_dir"
+          printf '%s\n' "$BUILD_SSH_KEY" > "$ssh_dir/key"
+          chmod 600 "$ssh_dir/key"
+          printf '%s\n' "$BUILD_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          trap 'rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"' EXIT
+          ssh_opts=(-i "$ssh_dir/key" -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o BatchMode=yes)
+          remote_dir=$(ssh "${ssh_opts[@]}" "$BUILD_USER@$BUILD_HOST" 'mktemp -d /tmp/dhcpleasealert-ci.XXXXXXXX')
+          [[ "$remote_dir" =~ ^/tmp/dhcpleasealert-ci\.[A-Za-z0-9]+$ ]] || exit 1
+          tar --exclude=.git --exclude=__pycache__ --exclude=./site --exclude=./dist --exclude=./work -czf "$ssh_dir/source.tar.gz" .
+          scp "${ssh_opts[@]}" "$ssh_dir/source.tar.gz" "$BUILD_USER@$BUILD_HOST:$remote_dir/source.tar.gz"
+          ssh "${ssh_opts[@]}" "$BUILD_USER@$BUILD_HOST" "cd '$remote_dir' && tar -xzf source.tar.gz && /usr/local/bin/python3 tools/ci_build.py"
+          scp "${ssh_opts[@]}" "$BUILD_USER@$BUILD_HOST:$remote_dir/site.tar.gz" "$ssh_dir/site.tar.gz"
+          mkdir site
+          tar -xzf "$ssh_dir/site.tar.gz" -C site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-package-repository
+          path: site/
+          include-hidden-files: true
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish signed repository
+        id: deployment
+        uses: actions/deploy-pages@v4

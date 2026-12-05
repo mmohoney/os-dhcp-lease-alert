@@ -1,0 +1,13 @@
+#!/bin/sh
+# PROVIDE: dhcpleasealert
+# REQUIRE: LOGIN
+# KEYWORD: shutdown
+. /etc/rc.subr
+name="dhcpleasealert"
+rcvar="dhcpleasealert_enable"
+load_rc_config "$name"
+: ${dhcpleasealert_enable:="YES"}
+pidfile="/var/run/dhcpleasealert.pid"
+command="/usr/sbin/daemon"
+command_args="-r -R 30 -P ${pidfile} -p /var/run/dhcpleasealert.child.pid /usr/local/bin/python3 /usr/local/opnsense/scripts/dhcpleasealert/monitor.py --daemon"
+run_rc_command "$1"

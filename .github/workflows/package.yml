@@ -1,0 +1,78 @@
+name: Build installable package (free hosted runner)
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hosted-package-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  package:
+    name: OPNsense ${{ matrix.series }} / amd64
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - series: '26.1'
+            freebsd: '14.4'
+          - series: '26.7'
+            freebsd: '15.0'
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build and validate in a temporary FreeBSD VM
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        env:
+          TARGET_SERIES: ${{ matrix.series }}
+        with:
+          release: ${{ matrix.freebsd }}
+          arch: x86_64
+          envs: 'TARGET_SERIES GITHUB_REPOSITORY GITHUB_REF'
+          mem: 4096
+          sync: rsync
+          copyback: true
+          disable-cache: true
+          prepare: |
+            pkg install -y python311 php84 git-lite
+            ln -sf /usr/local/bin/python3.11 /usr/local/bin/python3
+          run: |
+            set -eu
+            /usr/local/bin/python3 tools/build_hosted_package.py --series "$TARGET_SERIES"
+      - name: Downloadable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: opnsense-${{ matrix.series }}-amd64
+          path: |
+            dist/*.pkg
+            dist/*.sha256
+            dist/*.json
+          if-no-files-found: error
+          retention-days: 5
+  release:
+    name: Publish experimental GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: opnsense-*-amd64
+          path: packages
+          merge-multiple: true
+      - name: Publish packages and installation instructions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          cat packages/*.sha256 > packages/SHA256SUMS
+          gh release create "$RELEASE_TAG" packages/*.pkg packages/*.json packages/SHA256SUMS \
+            --verify-tag --prerelease --title "DHCP Lease Alert $RELEASE_TAG (experimental)" \
+            --notes-file RELEASE_NOTES.md

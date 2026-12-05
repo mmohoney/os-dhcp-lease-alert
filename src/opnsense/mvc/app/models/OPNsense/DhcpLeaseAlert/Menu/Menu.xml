@@ -1,0 +1,5 @@
+<menu>
+  <Services>
+    <DhcpLeaseAlert VisibleName="DHCP Lease Alert" url="/services_dhcpleasealert.php" cssClass="fa fa-envelope fa-fw"/>
+  </Services>
+</menu>
