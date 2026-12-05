@@ -9,8 +9,9 @@ development, and this release has not yet been tested on a live OPNsense system.
 
 The [quick start](QUICKSTART.md) describes the new hosted build: publish the
 source to GitHub, let Actions create the `.pkg`, then install that downloaded
-file. No self-hosted runner or build VM is needed. The first GitHub build and
-live OPNsense validation are pending. The manual source installer and advanced
+file. No self-hosted runner or build VM is needed. Hosted builds for OPNsense 26.1
+and 26.7, signed catalogue verification, and GitHub Pages deployment passed.
+Live OPNsense validation is still pending. The manual source installer and advanced
 signed-repository instructions below remain available.
 
 ## Behavior
@@ -177,5 +178,6 @@ Both retain settings and `/conf/dhcpleasealert/` for reinstall or migration.
 License: BSD-2-Clause.
 
 For the signed GitHub Pages package repository and bootstrap package, see
-[PUBLISHING.md](PUBLISHING.md). That pipeline is prepared but requires GitHub
-configuration and a matching build VM before packages can be published.
+[PUBLISHING.md](PUBLISHING.md). The hosted signed repository is live at
+https://mmohoney.github.io/os-dhcp-lease-alert/. The optional advanced workflow
+still supports a separate build VM; it is not required for normal publishing.
