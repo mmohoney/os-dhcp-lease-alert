@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import os
 
 ROOT = Path(__file__).resolve().parents[1]
 # Verified upstream stable-branch commits, pinned for repeatable builds.
@@ -108,6 +109,33 @@ def main():
                     'validation': 'Package build and static/regression checks; live OPNsense testing pending.'}
         (output/(filename+'.json')).write_text(json.dumps(metadata, indent=2)+'\n')
         print('Created:', package)
+        signing_key = os.environ.get('REPO_SIGNING_KEY', '')
+        if signing_key:
+            from build_repository import bootstrap
+            key = work/'repo.key'
+            key.write_text(signing_key)
+            key.chmod(0o600)
+            public_key = subprocess.check_output(['openssl', 'rsa', '-in', str(key), '-pubout'], text=True)
+            site = ROOT/'site'
+            repo = site/abi/args.series
+            repo.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(package, repo/package.name)
+            vendor = plugins/'vendor/dhcp-lease-alert-repo'
+            bootstrap(vendor, 'https://mmohoney.github.io/os-dhcp-lease-alert',
+                      '634510+mmohoney@users.noreply.github.com', public_key, version)
+            run('make', '-C', str(vendor), 'package', 'PLUGIN_DEVEL=', 'PLUGIN_NO_ABI=yes',
+                'PLUGIN_ABI='+args.series, 'PLUGIN_PHP=84', 'PLUGIN_PYTHON=311',
+                'PKGDIR='+str(repo))
+            run('pkg', 'repo', str(repo), str(key))
+            (site/'repo.pub').write_text(public_key)
+            (site/'.nojekyll').touch()
+            conf = work/'verify'
+            conf.mkdir()
+            (conf/'validation.conf').write_text('validation: '+json.dumps({
+                'url': repo.as_uri(), 'enabled': True, 'signature_type': 'pubkey',
+                'pubkey': str(site/'repo.pub')})+'\n')
+            run('pkg', '-o', 'REPOS_DIR='+str(conf), '-o', 'PKG_DBDIR='+str(work/'db'),
+                'update', '-f', '-r', 'validation')
 
 
 if __name__ == '__main__':
