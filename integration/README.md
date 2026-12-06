@@ -53,7 +53,8 @@ Each explicit live run backs up the previous guest configuration, alert history
 and Dnsmasq leases under `/root/codex-lab-runs/<run-id>`, then resets disposable
 lease/history data so fixed synthetic MACs can be reused. Source mode replaces
 the installed plugin with the current checkout; Package mode replaces it with
-the supplied package. This intentionally modifies only the disposable lab.
+the supplied package, first removing any preceding manual source installation
+with the plugin's uninstaller. This intentionally modifies only the disposable lab.
 `-UpgradeFrom` installs the supplied older package first, then checks that the
 target package increases the installed version; both hashes/versions are logged.
 Backups can include lab configuration: keep them private.

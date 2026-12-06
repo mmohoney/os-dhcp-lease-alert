@@ -140,6 +140,12 @@ class Runner:
             self.guest('if pkg info -e os-dhcp-lease-alert; then pkg delete -y os-dhcp-lease-alert; fi')
             self.guest(f'cd {remote}/source && sh install.sh')
         else:
+            # A preceding Source run leaves unowned plugin files. Remove only
+            # that manual installation before switching to a managed package.
+            self.put(REPO / 'uninstall.sh', remote + '/uninstall-source.sh')
+            self.guest('if ! pkg info -e os-dhcp-lease-alert && '
+                       'test -f /usr/local/etc/rc.d/dhcpleasealert; then sh '
+                       + remote + '/uninstall-source.sh; fi')
             if self.args.upgrade_from:
                 self.put(self.args.upgrade_from, remote + '/previous.pkg')
                 # Old releases may retain SSH streams in their daemon process.

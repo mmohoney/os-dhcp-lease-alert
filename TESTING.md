@@ -4,6 +4,36 @@ Validated on 2026-12-05 and 2026-12-06 using the same Hyper-V Generation 1 VM ru
 OPNsense 26.7 amd64 from its own UFS disk. No production firewall was accessed.
 The WAN had no uplink; the LAN connected only the guest and its test host.
 
+## Latest published package: 0.1.3
+
+Hosted build and signed Pages deployment
+[47678279876](https://github.com/mmohoney/os-dhcp-lease-alert/actions/runs/47678279876)
+passed for both 26.1 and 26.7 amd64, from source commit `7b86fb0`.
+Source checks also passed. The exact hosted 26.7 artifact passed the full
+Package suite in run `20261206T172202Z-8cb9897c` (all 13 stages): native upgrade
+from the previously validated 0.1.2 package, checksum verification, bootstrap,
+signed repository installation and wrong-key rejection, GUI/SMTP, real Dnsmasq
+discovery/renewal, SMTP outage/restart/recovery, Kea/ISC fixtures, retained history
+after uninstall/reinstall, and reboot/autostart without duplicate notifications.
+
+Main 0.1.3 package SHA-256:
+`593c18643f4b4724d633a81340c28db803634a5aa6eb5588a0da54311853ccd5`.
+The public HTTPS package, bootstrap, `packagesite.pkg`, `data.pkg` and
+`meta.conf` matched the downloaded workflow artifacts byte for byte. The guest
+used the signed local mirror; guest internet access to Pages was not tested.
+Source mode's prior manual installation was removed with the plugin uninstaller
+before switching to package installation. Only test harness/docs changed locally
+after the build; the plugin payload was installed directly from the artifact.
+
+The same unmodified artifact also passed Package/DnsOnly run
+`20261206T172558Z-5458bcc3` (all eight stages), exercising a real Kea lease while
+Dnsmasq served DNS only. Automatic selected only Kea, one discovery email was
+captured, and renewal plus monitor restart generated no duplicate. Temporary
+settings were restored and the test Kea process stopped. After both runs, the
+VM was Saved with zero assigned RAM and owned capture services had stopped.
+The VM retains the native 0.1.3 package. The clean-install release test below,
+26.1 appliance validation and real mail-provider delivery remain unexecuted.
+
 ## Executed successfully
 
 - Installed the repository bootstrap package on the actual appliance.
@@ -30,7 +60,7 @@ The WAN had no uplink; the LAN connected only the guest and its test host.
 - All 24 regression tests, 9 offline harness checks, structure checks and workflow
   lint passed. Both hosted 26.1/26.7 package builds and Pages deployment succeeded.
 
-## Exact published package validated
+## Historical published 0.1.2 package validation
 
 The final full Package run installed the exact hosted **0.1.2 / 26.7 amd64**
 artifact, including the bootstrap and signed repository installation. It also
