@@ -149,6 +149,17 @@ class MonitorTests(unittest.TestCase):
             with self.assertRaises(m.smtplib.SMTPException):
                 m.send_mail(cfg, [])
 
+    def test_each_test_email_has_a_fresh_message_id(self):
+        cfg = {'smtp_host': 'smtp.example.com', 'sender': 'fw@example.com',
+               'recipients': 'a@example.com', 'label': 'fw'}
+        with patch.object(m.smtplib, 'SMTP') as factory:
+            server = factory.return_value.__enter__.return_value
+            server.send_message.return_value = {}
+            m.send_mail(cfg, [], test=True)
+            m.send_mail(cfg, [], test=True)
+            messages = [call.args[0] for call in server.send_message.call_args_list]
+            self.assertNotEqual(messages[0]['Message-ID'], messages[1]['Message-ID'])
+
 
 if __name__ == '__main__':
     unittest.main()

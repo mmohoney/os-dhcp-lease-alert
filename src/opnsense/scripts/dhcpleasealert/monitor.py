@@ -22,7 +22,7 @@ import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.message import EmailMessage
-from email.utils import formatdate
+from email.utils import formatdate, make_msgid
 
 LOG = logging.getLogger('dhcpleasealert')
 DEFAULT_PATHS = {'dnsmasq': '/var/db/dnsmasq.leases',
@@ -233,7 +233,8 @@ def send_mail(cfg, entries, test=False):
     message['Subject'] = ('DHCP Lease Alert test' if test else
                           f"[{cfg['label']}] {len(entries)} new DHCP device(s)")
     digest = hashlib.sha256(json.dumps(entries, sort_keys=True).encode()).hexdigest()
-    message['Message-ID'] = f'<dhcpleasealert.{digest}@localhost>'
+    message['Message-ID'] = (make_msgid(idstring='dhcpleasealert-test') if test else
+                             f'<dhcpleasealert.{digest}@localhost>')
     lines = ['DHCP Lease Alert test email.' if test else
              'Previously unseen DHCPv4 devices were observed.', '', 'Firewall: ' + cfg['label']]
     for item in entries:

@@ -1,5 +1,6 @@
 """Build portable source archives; no connection to a firewall is made."""
 import hashlib
+import re
 from pathlib import Path
 import tarfile
 import zipfile
@@ -10,8 +11,9 @@ output.mkdir(exist_ok=True)
 files = sorted(p for p in root.rglob('*') if p.is_file()
                and not any(part in ('.git', '__pycache__', 'work', 'site', 'dist') for part in p.relative_to(root).parts)
                and p.suffix not in ('.key', '.pem', '.p12') and p.name != '.build-config.json')
-tar_path = output/'os-dhcp-lease-alert-0.1.0.tar.gz'
-zip_path = output/'os-dhcp-lease-alert-0.1.0.zip'
+version = re.search(r'^PLUGIN_VERSION=\s*(\S+)', (root/'Makefile').read_text(), re.M)[1]
+tar_path = output/f'os-dhcp-lease-alert-{version}.tar.gz'
+zip_path = output/f'os-dhcp-lease-alert-{version}.zip'
 with tarfile.open(tar_path, 'w:gz') as archive:
     for filename in files:
         name = root.name+'/'+filename.relative_to(root).as_posix()
