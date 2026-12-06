@@ -95,6 +95,8 @@ def main():
         packages = list((work/'packages').glob('*.pkg'))
         if len(packages) != 1:
             raise SystemExit('Expected exactly one generated package')
+        from package_compat import normalize
+        normalize(packages[0])
         manifest = json.loads(subprocess.check_output(['pkg', 'info', '-F', str(packages[0]), '--raw', '--raw-format', 'json'], text=True))
         # All payload files are scripts/configuration: the official framework
         # emits an architecture-independent ABI and avoids a false minimum
@@ -129,6 +131,8 @@ def main():
             run('make', '-C', str(vendor), 'package', 'PLUGIN_DEVEL=', 'PLUGIN_NO_ABI=yes',
                 'PLUGIN_ABI='+args.series, 'PLUGIN_PHP=84', 'PLUGIN_PYTHON=311',
                 'PKGDIR='+str(repo))
+            for bootstrap_package in repo.glob('os-dhcp-lease-alert-repo-*.pkg'):
+                normalize(bootstrap_package)
             run('pkg', 'repo', str(repo), str(key))
             (site/'repo.pub').write_text(public_key)
             (site/'.nojekyll').touch()

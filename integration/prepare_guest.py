@@ -15,7 +15,8 @@ shutil.copy2(config, backup / 'config.xml')
 subprocess.run(['service', 'dhcpleasealert', 'onestop'], check=False)
 # Use OPNsense's writer so its configuration cache is invalidated correctly.
 subprocess.run(['/usr/local/bin/php', '-r',
-    'require_once("config.inc"); $config["dhcpleasealert"]["enabled"]="0"; '
+    'require_once("util.inc"); require_once("config.inc"); '
+    '$config["dhcpleasealert"]["enabled"]="0"; '
     'write_config("Disable disposable DHCP alert lab monitoring");'], check=True)
 history = pathlib.Path('/conf/dhcpleasealert')
 if history.exists():

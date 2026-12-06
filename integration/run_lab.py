@@ -138,8 +138,23 @@ class Runner:
             self.guest('if pkg info -e os-dhcp-lease-alert; then pkg delete -y os-dhcp-lease-alert; fi')
             self.guest(f'cd {remote}/source && sh install.sh')
         else:
+            if self.args.upgrade_from:
+                self.put(self.args.upgrade_from, remote + '/previous.pkg')
+                # Old releases may retain SSH streams in their daemon process.
+                # Redirect the package script's streams to a persistent guest log.
+                self.guest('pkg add -f ' + remote + '/previous.pkg >' + remote
+                    + '/previous-install.log 2>&1 </dev/null; status=$?; cat '
+                    + remote + '/previous-install.log; exit "$status"')
+                self.result['upgrade_from_version'] = self.guest('pkg query %v os-dhcp-lease-alert').strip()
             self.put(self.args.package, remote + '/plugin.pkg')
             self.guest('pkg add -f ' + remote + '/plugin.pkg')
+            self.guest('pkg check -s os-dhcp-lease-alert')
+            self.result['installed_package_version'] = self.guest('pkg query %v os-dhcp-lease-alert').strip()
+            if self.args.upgrade_from:
+                old = shlex.quote(self.result['upgrade_from_version'])
+                new = shlex.quote(self.result['installed_package_version'])
+                if self.guest(f'pkg version -t {old} {new}').strip() != '<':
+                    raise AssertionError('Expected a version increase in the package upgrade test')
 
     def lifecycle(self):
         before = json.loads(self.guest('cat /conf/dhcpleasealert/state.json'))
@@ -157,6 +172,7 @@ class Runner:
             self.guest(f'cd {self.remote}/source && sh install.sh')
         else:
             self.guest('pkg add ' + self.remote + '/plugin.pkg')
+            self.guest('pkg check -s os-dhcp-lease-alert')
         self.guest('/usr/local/etc/rc.d/dhcpleasealert onestatus')
         time.sleep(12)
         after = json.loads(self.guest('cat /conf/dhcpleasealert/state.json'))
@@ -185,6 +201,8 @@ class Runner:
             self.result['tracked_diff_sha256'] = hashlib.sha256(diff.encode()).hexdigest()
             if self.args.package:
                 self.result['package_sha256'] = hashlib.sha256(self.args.package.read_bytes()).hexdigest()
+            if self.args.upgrade_from:
+                self.result['upgrade_from_sha256'] = hashlib.sha256(self.args.upgrade_from.read_bytes()).hexdigest()
             self.stage('Regression tests', lambda: self.command([sys.executable, '-B', '-m', 'unittest', 'discover', '-s', str(REPO / 'tests'), '-q']))
             info = json.loads(self.ps(f"$v=Get-VM -Name '{VM}'; $n=@(Get-VMNetworkAdapter -VMName '{VM}' | ForEach-Object {{ $s=Get-VMSwitch -Name $_.SwitchName; @{{Switch=$_.SwitchName;Type=[string]$s.SwitchType;Mac=$_.MacAddress}} }}); @{{Name=$v.Name;Id=[string]$v.Id;Path=$v.Path;State=[string]$v.State;Nics=$n}} | ConvertTo-Json -Depth 4"))
             validate_vm(info, self.lab)
@@ -225,6 +243,7 @@ def main(argv=None):
     parser.add_argument('--suite', choices=['Quick', 'Full'], default='Quick')
     parser.add_argument('--lab-root', type=Path, default=REPO.parent.parent / 'lab')
     parser.add_argument('--package', type=Path)
+    parser.add_argument('--upgrade-from', type=Path, help='Install an older package first to verify an actual upgrade')
     parser.add_argument('--powershell', default='powershell.exe')
     args = parser.parse_args(argv)
     if not args.run:
@@ -238,6 +257,8 @@ def main(argv=None):
         parser.error('Live execution requires the Windows Hyper-V lab host')
     if args.mode == 'Package' and (not args.package or not args.package.is_file()):
         parser.error('Package mode requires --package pointing to a native OPNsense .pkg')
+    if args.upgrade_from and (args.mode != 'Package' or not args.upgrade_from.is_file()):
+        parser.error('--upgrade-from requires Package mode and an existing older native package')
     Runner(args).run()
     return 0
 

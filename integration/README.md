@@ -2,8 +2,9 @@
 
 This harness is prepared for the existing dedicated Windows lab. It never
 connects to the production firewall. Invocation without `-Run` prints a plan
-and leaves the VM paused. The first live execution of this orchestrator remains
-pending; its component appliance checks were previously executed individually.
+and leaves the VM paused. The full Source suite passed on 2026-12-06, including
+uninstall/reinstall and reboot. Native package validation is recorded separately
+in TESTING.md and per-run result manifests.
 
 From `C:\WIP\OPNsense`:
 
@@ -19,6 +20,9 @@ From `C:\WIP\OPNsense`:
 
 # Test a native package already built for the guest's OPNsense release/ABI.
 .\lab\Invoke-LabTests.ps1 -Run -Mode Package -Suite Full -PackagePath C:\path\os-dhcp-lease-alert-0.1.1.pkg
+
+# Optionally verify a real version upgrade before running the same checks.
+.\lab\Invoke-LabTests.ps1 -Run -Mode Package -Suite Full -PackagePath C:\path\new.pkg -UpgradeFrom C:\path\old.pkg
 ```
 
 The canonical entry point is `integration/Invoke-LabTests.ps1`. It accepts
@@ -41,6 +45,8 @@ and Dnsmasq leases under `/root/codex-lab-runs/<run-id>`, then resets disposable
 lease/history data so fixed synthetic MACs can be reused. Source mode replaces
 the installed plugin with the current checkout; Package mode replaces it with
 the supplied package. This intentionally modifies only the disposable lab.
+`-UpgradeFrom` installs the supplied older package first, then checks that the
+target package increases the installed version; both hashes/versions are logged.
 Backups can include lab configuration: keep them private.
 
 Results, exact host commands, guest commands, source snapshot/package hashes,

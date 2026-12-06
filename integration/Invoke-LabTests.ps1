@@ -5,6 +5,7 @@ param(
     [ValidateSet('Quick','Full')][string]$Suite = 'Quick',
     [string]$LabRoot = (Join-Path $PSScriptRoot '../../../lab'),
     [string]$PackagePath,
+    [string]$UpgradeFrom,
     [string]$Python
 )
 $ErrorActionPreference = 'Stop'
@@ -16,5 +17,6 @@ $runnerArgs = @((Join-Path $PSScriptRoot 'run_lab.py'), '--lab-root', $LabRoot,
     '--mode', $Mode, '--suite', $Suite, '--powershell', (Get-Process -Id $PID).Path)
 if ($Run) { $runnerArgs += '--run' }
 if ($PackagePath) { $runnerArgs += @('--package', $PackagePath) }
+if ($UpgradeFrom) { $runnerArgs += @('--upgrade-from', $UpgradeFrom) }
 & $Python @runnerArgs
 if ($LASTEXITCODE -ne 0) { throw "Lab runner exited with code $LASTEXITCODE" }

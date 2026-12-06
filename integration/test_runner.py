@@ -15,7 +15,7 @@ import run_lab as lab
 class RunnerTests(unittest.TestCase):
     def args(self, root):
         return argparse.Namespace(lab_root=Path(root), mode='Source', suite='Quick',
-                                  package=None, powershell='powershell.exe')
+                                  package=None, upgrade_from=None, powershell='powershell.exe')
 
     def info(self, root):
         return {'Name': lab.VM, 'Id': lab.VM_ID, 'Path': str(Path(root)/'vm'/lab.VM),
@@ -81,6 +81,37 @@ class RunnerTests(unittest.TestCase):
                     runner.run()
             cleanup.assert_called_once()
             self.assertFalse(json.loads((runner.out/'result.json').read_text())['passed'])
+
+    def test_package_upgrade_checks_installed_versions(self):
+        with tempfile.TemporaryDirectory() as root:
+            args = self.args(root)
+            args.mode = 'Package'
+            args.package = Path(root)/'new.pkg'
+            args.upgrade_from = Path(root)/'old.pkg'
+            runner = lab.Runner(args)
+            versions = iter(['0.1.0', '0.1.1'])
+            def guest(command):
+                if command.startswith('pkg query'):
+                    return next(versions)
+                if command.startswith('pkg version'):
+                    return '<\n'
+                return ''
+            with patch.object(runner, 'put'), patch.object(runner, 'guest', side_effect=guest) as commands:
+                runner.install()
+            self.assertEqual(runner.result['upgrade_from_version'], '0.1.0')
+            self.assertEqual(runner.result['installed_package_version'], '0.1.1')
+            self.assertTrue(any('previous-install.log' in call.args[0] for call in commands.call_args_list))
+
+    def test_same_version_is_not_reported_as_an_upgrade(self):
+        with tempfile.TemporaryDirectory() as root:
+            args = self.args(root)
+            args.mode = 'Package'
+            args.package = Path(root)/'new.pkg'
+            args.upgrade_from = Path(root)/'old.pkg'
+            runner = lab.Runner(args)
+            with patch.object(runner, 'put'), patch.object(runner, 'guest', return_value='0.1.1'):
+                with self.assertRaisesRegex(AssertionError, 'version increase'):
+                    runner.install()
 
 
 if __name__ == '__main__':

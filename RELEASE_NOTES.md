@@ -2,6 +2,10 @@ Email alerts for previously unseen DHCPv4 devices on OPNsense.
 Supports Dnsmasq, Kea memfile, and ISC DHCP. Includes persistent history,
 SMTP TLS, retry queue, and a settings page.
 
+Version 0.1.2 fixes standalone package compatibility with older OPNsense pkg
+readers by using SHA-256 file checksums in the manifest. File permissions and
+payloads are preserved; repository catalogues remain signed.
+
 ## Install
 
 Choose the `.pkg` matching your OPNsense series and **amd64** architecture.
@@ -18,8 +22,8 @@ No repository registration or bootstrap package is needed for this route.
 
 Packages are built using the official OPNsense plugin framework in a temporary
 FreeBSD VM. Python tests, PHP lint, shell/XML checks and package payload checks
-run before upload. Live OPNsense GUI, service startup and SMTP delivery still
-need lab validation; this is an experimental prerelease.
+run before upload. See TESTING.md for executed appliance checks and remaining
+coverage limits; this is an experimental prerelease.
 
 Verify the downloaded file against `SHA256SUMS` with `sha256 FILENAME.pkg`.
 Checksums detect a mismatched/corrupt download; these release files do not
