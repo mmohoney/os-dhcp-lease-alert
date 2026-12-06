@@ -31,9 +31,19 @@ installation completed. Version 0.1.1 adds `daemon -f`; real service start and
 status commands then returned successfully in the guest.
 
 The test-email Message-ID issue identified in local review is also fixed in
-0.1.1, with a regression test. The runtime checks above initially used the
-installed 0.1.0 package plus these two patched files; package upgrade, reboot
-and uninstall verification are being completed with the resulting 0.1.1 build.
+0.1.1, with a regression test. The runtime checks above used the installed 0.1.0
+package plus these two patched files. A normal reboot subsequently verified
+autostart, history retention and no duplicate alerts. Runtime Kea/ISC file
+fixtures also passed, including suppression of known devices across migration.
+Actual native 0.1.1 package upgrade and uninstall/reinstall remain pending.
+
+## Repeatable harness
+
+See [integration/README.md](integration/README.md) for the single-command Source
+and Package suites. Each run uses separate captures, backs up/reset lab data,
+logs commands/results and saves the VM on completion or failure. Offline runner
+checks pass; its first orchestrated live execution is pending. Preparing the
+harness did not resume the saved VM or run additional appliance tests.
 
 ## Coverage limits
 
