@@ -18,6 +18,9 @@ From `C:\WIP\OPNsense`:
 # Include Kea/ISC fixture migration, uninstall/reinstall and reboot.
 .\lab\Invoke-LabTests.ps1 -Run -Suite Full
 
+# Target Automatic mode with DNS-only Dnsmasq and a real Kea DHCPv4 server.
+.\lab\Invoke-LabTests.ps1 -Run -Suite DnsOnly
+
 # Test a native package already built for the guest's OPNsense release/ABI.
 .\lab\Invoke-LabTests.ps1 -Run -Mode Package -Suite Full -PackagePath C:\path\os-dhcp-lease-alert-0.1.2.pkg
 
@@ -67,6 +70,15 @@ new-device alert, renewal suppression, SMTP failure/retry and service restart.
 Full adds runtime Kea/ISC **file fixtures**, uninstall/reinstall history retention
 and normal reboot/autostart. Actual Kea/ISC daemons and provider SMTP/TLS remain
 outside this suite. No captured mail is forwarded.
+
+DnsOnly performs the installation, Dnsmasq baseline and GUI/SMTP setup, then
+temporarily runs the guest's existing Kea DHCPv4 binary with a private memfile
+database and Dnsmasq configured for DNS only. It checks Automatic selection,
+real DHCP discovery, one captured alert and no duplicate after renewal/restart.
+It restores the previous DHCP/plugin configuration before the runner saves the
+VM. The temporary settings, Kea configuration and restoration script remain in
+the guest's private per-run backup directory for recovery after interruption.
+This suite requires Kea already installed; it downloads no guest dependencies.
 
 Offline validation, without starting the VM:
 

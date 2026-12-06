@@ -2,9 +2,14 @@ Email alerts for previously unseen DHCPv4 devices on OPNsense.
 Supports Dnsmasq, Kea memfile, and ISC DHCP. Includes persistent history,
 SMTP TLS, retry queue, and a settings page.
 
-Version 0.1.2 fixes standalone package compatibility with older OPNsense pkg
-readers by using SHA-256 file checksums in the manifest. File permissions and
-payloads are preserved; repository catalogues remain signed.
+Version 0.1.3 fixes Automatic backend selection when Dnsmasq provides DNS only
+or IPv6 only. Dnsmasq is selected only when enabled with an IPv4 DHCP range,
+so an unused Dnsmasq lease database no longer blocks Kea or ISC discovery.
+Explicit backend selection and custom lease paths remain available.
+
+The source fix passed appliance tests with real Dnsmasq and real Kea DHCPv4,
+including one alert per new device and no duplicates after renewal/restart.
+See TESTING.md for exact package validation and remaining coverage limits.
 
 ## Install
 

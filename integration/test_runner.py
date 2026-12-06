@@ -41,6 +41,26 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 lab.validate_vm(info, Path(root))
 
+    def test_dns_only_suite_runs_targeted_helper_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as root:
+            args = self.args(root)
+            args.suite = 'DnsOnly'
+            (Path(root)/'known_hosts').touch()
+            runner = lab.Runner(args)
+            with patch.object(runner, 'command', return_value=''), \
+                    patch.object(runner, 'ps', return_value=json.dumps(self.info(root))), \
+                    patch.object(runner, 'start_capture'), patch.object(runner, 'wait_ssh'), \
+                    patch.object(runner, 'install'), patch.object(runner, 'helper') as helper, \
+                    patch.object(runner, 'cleanup') as cleanup, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                runner.run()
+            helpers = [call.args[0] for call in helper.call_args_list]
+            self.assertIn('test-dns-only-kea.py', helpers)
+            self.assertNotIn('test-live-monitor.py', helpers)
+            self.assertNotIn('test-reboot.py', helpers)
+            cleanup.assert_called_once()
+            self.assertTrue(json.loads((runner.out/'result.json').read_text())['passed'])
+
     def test_archive_only_contains_install_inputs(self):
         with tempfile.TemporaryDirectory() as root:
             archive = Path(root)/'source.tar.gz'

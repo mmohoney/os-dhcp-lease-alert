@@ -87,10 +87,82 @@ VM is Saved with zero assigned RAM; host capture services have stopped.
 The capture SMTP service used a lab-only unauthenticated relay, not a commercial
 mail provider. TLS certificate verification is covered by regression tests;
 provider-specific authentication and delivery are not established by this lab.
-Kea and ISC parsers have regression coverage, but the actual Kea/ISC DHCP server
-daemons have not yet been exercised by these appliance tests. GUI form requests
+Kea and ISC parsers have regression coverage. The original full suites used
+file fixtures; the subsequent source regression below also exercised a real
+Kea DHCPv4 server. The actual ISC server remains untested. GUI form requests
 were tested programmatically; visual layout has not been browser-reviewed.
 The actual appliance tested was 26.7; 26.1 has hosted build/static/regression
 coverage only. Guest internet access to GitHub Pages was not exercised: the
 isolated guest used a signed local mirror, and the host separately verified the
 published HTTPS files against the exact hosted artifacts.
+
+## Automatic backend fix: source appliance regression, 2026-12-06
+
+Tested the uncommitted local source fix on the existing isolated OPNsense 26.7
+VM, without rebuilding or reinstalling OPNsense and without publishing changes.
+This validates the source installation, not a new hosted package artifact.
+
+- Source/Quick run `20261206T170616Z-1e700bca` passed all nine stages: current
+  source installation, authenticated GUI/SMTP, real Dnsmasq baseline/discovery,
+  renewal suppression, SMTP rejection/recovery and monitor restart.
+- Source/DnsOnly run `20261206T171159Z-44e9122e` passed all eight stages. Dnsmasq
+  ran without DHCP ranges while the installed Kea 3.0.3 server supplied a real
+  lease to synthetic MAC `02:00:00:26:07:31`. Automatic mode selected only Kea
+  despite the deliberately absent unused Dnsmasq lease path. One email identified
+  Kea as the backend; a renewed lease and monitor restart produced no duplicate.
+  The test used a temporary standalone Kea configuration, not Kea GUI provisioning.
+- Temporary DHCP/plugin settings were restored, the test Kea process stopped,
+  capture services stopped and the VM returned to Saved with zero assigned RAM.
+- 27 plugin regressions, 10 offline harness checks, source structure and Python/
+  PowerShell parsing passed. Detailed results/captures remain under the local
+  `lab/results/<run-id>/` directories outside Git.
+
+The first DnsOnly attempt (`20261206T170916Z-dd18febb`) failed in test setup:
+the installed Kea build restricts lease paths to `/var/db/kea`, and the cleanup
+helper initially rejected an already-stopped monitor. Settings were restored
+with the corrected helper; the successful run used a unique lease filename
+under the required directory and tolerant monitor-stop handling. No plugin
+code change was needed for these harness corrections.
+
+Repeat the small checks from the workspace root:
+
+```powershell
+.\lab\Invoke-LabTests.ps1 -Run
+.\lab\Invoke-LabTests.ps1 -Run -Suite DnsOnly
+```
+
+## Planned clean-install release test (not yet executed)
+
+Keep the existing saved VM for fast regressions. Before a broader release,
+create a separate disposable VM from a verified official OPNsense installer,
+using the same isolated Internal LAN and disconnected Private WAN pattern.
+Record the installer hash, release/ABI, VM identity and network adapters.
+Install OPNsense onto a new disk without restoring the development config or
+copying plugin history, packages or manually patched plugin files. A pristine
+checkpoint taken before the first plugin installation can speed later repeats;
+it tests installation from clean state, while a new OS installation also tests
+the provisioning procedure.
+
+Build the final package separately on the hosted builder and record its source
+commit, package hash and manifest. Transfer that exact artifact, its bootstrap
+and signed catalogue to the isolated test mirror. Verify required dependencies
+are supplied by the stock OS or matching official packages; do not preinstall
+them silently to make the plugin install pass. Keep catalogue signature and
+package checksum verification enabled.
+
+Exercise clean installation, authenticated GUI access, SMTP capture, silent
+first baseline, real new-device alerts, renewals, SMTP outage/retry, monitor
+restart, reboot/autostart, uninstall/reinstall and history retention. Include
+DNS-only Dnsmasq plus real Kea, ordinary Dnsmasq DHCPv4, and real ISC where the
+target release supports it. Use separate clean states for each supported target
+release (26.1 and 26.7); log unsupported backend combinations explicitly.
+Provider-specific SMTP/TLS delivery remains a separate acceptance check.
+
+Implementation follow-up: provision the clean VM independently, then extend
+the runner to accept an explicit lab profile with that VM's fixed ID/path,
+expected switch types/NICs, guest address and verified SSH host key. The current
+runner deliberately accepts only the existing regression VM, so it cannot be
+pointed at another guest by changing just its name. Use separate captures and
+results, preserve the existing regression VM, stop owned services in finally,
+and save or shut down the clean VM after testing. Do not add automatic OS
+reinstallation or checkpoint restoration to the ordinary Quick suite.

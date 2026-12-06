@@ -13,8 +13,8 @@ After a successful Pages deployment, install the bootstrap package matching
 your firewall. Substitute 14 and 26.1, or 15 and 26.7, as appropriate:
 
 ```sh
-fetch https://mmohoney.github.io/os-dhcp-lease-alert/FreeBSD:15:amd64/26.7/os-dhcp-lease-alert-repo-0.1.2.pkg
-pkg add ./os-dhcp-lease-alert-repo-0.1.2.pkg
+fetch https://mmohoney.github.io/os-dhcp-lease-alert/FreeBSD:15:amd64/26.7/os-dhcp-lease-alert-repo-0.1.3.pkg
+pkg add ./os-dhcp-lease-alert-repo-0.1.3.pkg
 pkg update -f -r dhcpleasealert
 pkg install -r dhcpleasealert os-dhcp-lease-alert
 ```

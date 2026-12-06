@@ -2,8 +2,9 @@
 
 An independent, experimental plugin that emails when a previously unseen
 **DHCPv4 device** receives a lease. Includes a settings page under
-**Services > DHCP Lease Alert**. No OPNsense firewall was accessed during
-development, and this release has not yet been tested on a live OPNsense system.
+**Services > DHCP Lease Alert**. Appliance testing uses an isolated OPNsense lab
+VM; no production firewall has been accessed. See [TESTING.md](TESTING.md) for
+executed checks and remaining coverage limits.
 
 ## Easiest installation: GitHub-built package
 
@@ -11,7 +12,7 @@ The [quick start](QUICKSTART.md) describes the new hosted build: publish the
 source to GitHub, let Actions create the `.pkg`, then install that downloaded
 file. No self-hosted runner or build VM is needed. Hosted builds for OPNsense 26.1
 and 26.7, signed catalogue verification, and GitHub Pages deployment passed.
-Live OPNsense validation is still pending. The manual source installer and advanced
+Isolated OPNsense appliance test results are recorded in TESTING.md. The manual source installer and advanced
 signed-repository instructions below remain available.
 
 ## Behavior
@@ -19,6 +20,8 @@ signed-repository instructions below remain available.
 - Dnsmasq, Kea's standard persistent memfile database, and legacy ISC DHCP.
 - Automatic selection follows enabled servers in `config.xml`; an explicit
   backend selection and file path overrides are also available.
+  Dnsmasq is selected automatically only when enabled with an IPv4 DHCP range;
+  DNS-only and IPv6-only configurations do not block other DHCP backends.
 - The first successful scan silently records all currently active devices.
   Subsequent discoveries generate email, grouped into batches of up to 100.
 - Identity is the MAC address, with a DHCP client identifier fallback when
@@ -50,11 +53,11 @@ This archive is a source release with a manual installer, **not a prebuilt
 FreeBSD `.pkg`**, and will not appear as a managed package in Firmware > Plugins.
 Use a lab firewall first. Save a configuration backup before installing.
 
-1. Copy `os-dhcp-lease-alert-0.1.0.tar.gz` to the OPNsense firewall yourself.
+1. Copy `os-dhcp-lease-alert-0.1.3.tar.gz` to the OPNsense firewall yourself.
 2. In a root shell on that firewall:
 
    ```sh
-   tar -xzf os-dhcp-lease-alert-0.1.0.tar.gz
+   tar -xzf os-dhcp-lease-alert-0.1.3.tar.gz
    cd os-dhcp-lease-alert
    sh validate.sh
    sh install.sh
@@ -145,11 +148,12 @@ The GUI's save confirmation means restart was requested; verify service status
 if monitoring does not begin.
 
 `sh validate.sh` runs PHP lint, shell syntax checks, XML/configd checks, and the
-Python regression suite on OPNsense. During development, 15 Python tests passed
+Python regression suite on OPNsense. During development, 27 Python tests passed
 on Windows, covering all three parsers, rotation, expiry, renewals, migration,
 initial baselining, SMTP retry persistence, certificate verification, partial
-delivery failures and automatic backend selection. FreeBSD service lifecycle,
-PHP execution, GUI rendering, and real SMTP delivery require target validation.
+delivery failures and automatic backend selection. TESTING.md records appliance
+service/GUI request checks and real DHCP with locally captured SMTP. Visual GUI
+review and real mail-provider delivery remain coverage gaps.
 
 For acceptance testing on a lab firewall:
 

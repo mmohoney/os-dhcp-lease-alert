@@ -2,7 +2,7 @@
 param(
     [switch]$Run,
     [ValidateSet('Source','Package')][string]$Mode = 'Source',
-    [ValidateSet('Quick','Full')][string]$Suite = 'Quick',
+    [ValidateSet('Quick','Full','DnsOnly')][string]$Suite = 'Quick',
     [string]$LabRoot = (Join-Path $PSScriptRoot '../../../lab'),
     [string]$PackagePath,
     [string]$UpgradeFrom,

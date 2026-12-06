@@ -117,10 +117,61 @@ class MonitorTests(unittest.TestCase):
     def test_automatic_backend_selection(self):
         with tempfile.TemporaryDirectory() as tmp:
             filename = Path(tmp)/'config.xml'
-            filename.write_text('''<opnsense><dnsmasq><enable>1</enable></dnsmasq>
+            filename.write_text('''<opnsense><dnsmasq><enable>1</enable>
+            <dhcp_ranges><start_addr>192.0.2.10</start_addr></dhcp_ranges></dnsmasq>
             <OPNsense><Kea><dhcp4><general><enabled>1</enabled></general></dhcp4></Kea></OPNsense>
             <dhcpd><lan><enable/></lan></dhcpd></opnsense>''')
             self.assertEqual([s[0] for s in m.load_config(filename)['sources']], ['dnsmasq', 'kea', 'isc'])
+
+    def test_automatic_dnsmasq_requires_enabled_ipv4_range(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            filename = Path(tmp)/'config.xml'
+            for enabled, ranges, expected in (
+                    ('1', '', []),
+                    ('1', '<dhcp_ranges><start_addr/></dhcp_ranges>', []),
+                    ('1', '<dhcp_ranges><start_addr>2001:db8::10</start_addr></dhcp_ranges>', []),
+                    ('0', '<dhcp_ranges><start_addr>192.0.2.10</start_addr></dhcp_ranges>', []),
+                    ('1', '<dhcp_ranges><start_addr>192.0.2.10</start_addr><mode>static</mode></dhcp_ranges>', ['dnsmasq']),
+                    ('1', '<dhcp_ranges><start_addr>2001:db8::10</start_addr></dhcp_ranges>'
+                          '<dhcp_ranges><start_addr>192.0.2.10</start_addr></dhcp_ranges>', ['dnsmasq'])):
+                with self.subTest(enabled=enabled, ranges=ranges):
+                    filename.write_text(f'<opnsense><dnsmasq><enable>{enabled}</enable>{ranges}</dnsmasq></opnsense>')
+                    self.assertEqual([s[0] for s in m.load_config(filename)['sources']], expected)
+
+    def test_dns_only_dnsmasq_does_not_block_other_backends(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            filename = root/'config.xml'
+            for backend, server, initial, updated in (
+                    ('kea', '<OPNsense><Kea><dhcp4><general><enabled>1</enabled></general></dhcp4></Kea></OPNsense>',
+                     HEADER, HEADER+row()),
+                    ('isc', '<dhcpd><lan><enable/></lan></dhcpd>', '',
+                     f'lease 192.0.2.5 {{ ends never; binding state active; hardware ethernet {MAC}; }}')):
+                with self.subTest(backend=backend):
+                    leases = root/(backend+'.leases')
+                    leases.write_text(initial)
+                    filename.write_text(f'''<opnsense><dnsmasq><enable>1</enable></dnsmasq>{server}
+                    <dhcpleasealert><dnsmasq_path>{root/'missing.leases'}</dnsmasq_path>
+                    <{backend}_path>{leases}</{backend}_path></dhcpleasealert></opnsense>''')
+                    cfg = m.load_config(filename)
+                    statefile = root/(backend+'-state.json')
+                    sender = MagicMock()
+                    m.cycle(cfg, statefile, NOW, sender)
+                    sender.assert_not_called()
+                    leases.write_text(updated)
+                    m.cycle(cfg, statefile, NOW+30, sender)
+                    sender.assert_called_once()
+                    self.assertEqual(sender.call_args.args[1][0]['identity'], 'mac:'+MAC)
+                    self.assertFalse(m.load_state(statefile)['pending'])
+                    m.cycle(cfg, statefile, NOW+60, sender)
+                    sender.assert_called_once()
+
+    def test_explicit_dnsmasq_selection_without_configured_range(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            filename = Path(tmp)/'config.xml'
+            filename.write_text('''<opnsense><dhcpleasealert><backend>dnsmasq</backend>
+            <dnsmasq_path>/custom/leases</dnsmasq_path></dhcpleasealert></opnsense>''')
+            self.assertEqual(m.load_config(filename)['sources'], [('dnsmasq', '/custom/leases')])
 
     def test_starttls_certificate_verification_and_auth(self):
         cfg = {'smtp_host': 'smtp.example.com', 'smtp_port': '587', 'sender': 'fw@example.com',

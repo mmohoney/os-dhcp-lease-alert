@@ -194,7 +194,11 @@ def load_config(filename='/conf/config.xml'):
     if backend not in ('auto', *DEFAULT_PATHS):
         raise ValueError('Unsupported DHCP backend')
     active = []
-    if tree.findtext('dnsmasq/enable', '0') == '1':
+    # Dnsmasq may serve DNS or IPv6 only. Match the template's IPv4 range
+    # selection so an unused lease database cannot block another DHCP server.
+    dnsmasq_ipv4 = any(entry.findtext('start_addr') and ':' not in entry.findtext('start_addr')
+                       for entry in tree.findall('dnsmasq/dhcp_ranges'))
+    if tree.findtext('dnsmasq/enable', '0') == '1' and dnsmasq_ipv4:
         active.append('dnsmasq')
     if tree.findtext('OPNsense/Kea/dhcp4/general/enabled', '0') == '1':
         active.append('kea')

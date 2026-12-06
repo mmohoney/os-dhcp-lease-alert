@@ -244,8 +244,11 @@ class Runner:
                 self.stage('Signed repository install and wrong-key rejection', self.signed_repository)
             self.stage('Real DHCP baseline', lambda: self.helper('dhcp-client.py', '--mac', '02:00:00:26:07:20', '--hostname', 'codex-baseline'))
             self.stage('GUI, SMTP tests and silent baseline', lambda: self.helper('test-ui-email.py'))
-            self.stage('Real new DHCP lease', lambda: self.helper('dhcp-client.py', '--mac', '02:00:00:26:07:21', '--hostname', 'codex-new'))
-            self.stage('Discovery, renewal, SMTP retry and restart', lambda: self.helper('test-live-monitor.py'))
+            if self.args.suite == 'DnsOnly':
+                self.stage('DNS-only Dnsmasq with real Kea DHCP', lambda: self.helper('test-dns-only-kea.py'))
+            else:
+                self.stage('Real new DHCP lease', lambda: self.helper('dhcp-client.py', '--mac', '02:00:00:26:07:21', '--hostname', 'codex-new'))
+                self.stage('Discovery, renewal, SMTP retry and restart', lambda: self.helper('test-live-monitor.py'))
             if self.args.suite == 'Full':
                 self.stage('Kea/ISC fixture migration', lambda: self.helper('test-backend-migration.py'))
                 self.stage('Uninstall/reinstall and retained history', self.lifecycle)
@@ -269,7 +272,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true', help='Explicitly resume and modify the disposable lab')
     parser.add_argument('--mode', choices=['Source', 'Package'], default='Source')
-    parser.add_argument('--suite', choices=['Quick', 'Full'], default='Quick')
+    parser.add_argument('--suite', choices=['Quick', 'Full', 'DnsOnly'], default='Quick')
     parser.add_argument('--lab-root', type=Path, default=REPO.parent.parent / 'lab')
     parser.add_argument('--package', type=Path)
     parser.add_argument('--upgrade-from', type=Path, help='Install an older package first to verify an actual upgrade')
@@ -281,6 +284,7 @@ def main(argv=None):
               'Validate dedicated VM and isolation; run regressions; start local capture;\n'
               'resume VM; back up/reset disposable lab data; install; exercise DHCP/SMTP.\n'
               + ('Full additionally tests fixture migration, uninstall/reinstall and reboot.\n' if args.suite == 'Full' else '')
+              + ('DnsOnly tests real Kea with DNS-only Dnsmasq and restores temporary settings.\n' if args.suite == 'DnsOnly' else '')
               + 'Finally save VM and stop owned capture services. Results: ' + str(args.lab_root / 'results'))
         return 0
     if os.name != 'nt':
