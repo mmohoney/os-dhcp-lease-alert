@@ -57,6 +57,8 @@ class Runner:
         self.out = self.lab / 'results' / self.run_id
         self.env = dict(os.environ, OPNSENSE_LAB_ROOT=str(self.lab), OPNSENSE_LAB_RUN_DIR=str(self.out))
         self.env['PYTHONDONTWRITEBYTECODE'] = '1'
+        if args.repository_dir:
+            self.env['OPNSENSE_LAB_PACKAGE_DIR'] = str(args.repository_dir.resolve())
         self.service = None
         self.owned_vm = False
         self.result = {'run_id': self.run_id, 'mode': args.mode, 'suite': args.suite, 'stages': []}
@@ -179,6 +181,31 @@ class Runner:
         if after['seen'] != before['seen'] or count != len((self.out / 'smtp-capture.jsonl').read_text().splitlines()):
             raise AssertionError('Reinstall lost history or generated duplicate emails')
 
+    def signed_repository(self):
+        bootstrap = next(self.args.repository_dir.glob('os-dhcp-lease-alert-repo-*.pkg'))
+        self.result['bootstrap_sha256'] = hashlib.sha256(bootstrap.read_bytes()).hexdigest()
+        self.put(bootstrap, self.remote + '/bootstrap.pkg')
+        self.guest('pkg add -f ' + self.remote + '/bootstrap.pkg')
+        expected = ''.join((REPO/'repo.pub').read_text().split())
+        actual = ''.join(self.guest('cat /usr/local/etc/pkg/keys/dhcpleasealert.pub').split())
+        if expected != actual:
+            raise AssertionError('Bootstrap public key differs from committed trust anchor')
+        conf = self.out/'signed-lab.conf'
+        conf.write_text('dhcpleasealert: ' + json.dumps({
+            'url': 'http://192.168.1.2:8000', 'enabled': True,
+            'signature_type': 'pubkey', 'pubkey': '/usr/local/etc/pkg/keys/dhcpleasealert.pub'}))
+        self.guest('mkdir ' + self.remote + '/repos')
+        self.put(conf, self.remote + '/repos/dhcpleasealert.conf')
+        pkg = 'pkg -o REPOS_DIR=' + self.remote + '/repos '
+        self.guest(pkg + 'update -f -r dhcpleasealert')
+        self.guest(pkg + 'install -fy -r dhcpleasealert os-dhcp-lease-alert')
+        self.guest('pkg check -s os-dhcp-lease-alert')
+        if self.guest('pkg query %v os-dhcp-lease-alert').strip() != self.result['installed_package_version']:
+            raise AssertionError('Repository installed a different version from the tested package')
+        self.helper('test-repository-trust.py')
+        self.result['signed_repository_install'] = True
+        self.result['wrong_key_rejected'] = True
+
     def cleanup(self):
         try:
             if self.owned_vm:
@@ -213,6 +240,8 @@ class Runner:
             self.stage('Resume dedicated VM', lambda: self.ps(f"Start-VM -Name '{VM}'"))
             self.stage('Verify SSH readiness', self.wait_ssh)
             self.stage('Back up lab data and install', self.install)
+            if self.args.repository_dir:
+                self.stage('Signed repository install and wrong-key rejection', self.signed_repository)
             self.stage('Real DHCP baseline', lambda: self.helper('dhcp-client.py', '--mac', '02:00:00:26:07:20', '--hostname', 'codex-baseline'))
             self.stage('GUI, SMTP tests and silent baseline', lambda: self.helper('test-ui-email.py'))
             self.stage('Real new DHCP lease', lambda: self.helper('dhcp-client.py', '--mac', '02:00:00:26:07:21', '--hostname', 'codex-new'))
@@ -244,6 +273,7 @@ def main(argv=None):
     parser.add_argument('--lab-root', type=Path, default=REPO.parent.parent / 'lab')
     parser.add_argument('--package', type=Path)
     parser.add_argument('--upgrade-from', type=Path, help='Install an older package first to verify an actual upgrade')
+    parser.add_argument('--repository-dir', type=Path, help='Flat signed catalogue/package mirror to test bootstrap and repository install')
     parser.add_argument('--powershell', default='powershell.exe')
     args = parser.parse_args(argv)
     if not args.run:
@@ -259,6 +289,14 @@ def main(argv=None):
         parser.error('Package mode requires --package pointing to a native OPNsense .pkg')
     if args.upgrade_from and (args.mode != 'Package' or not args.upgrade_from.is_file()):
         parser.error('--upgrade-from requires Package mode and an existing older native package')
+    if args.repository_dir and (args.mode != 'Package'
+            or not (args.repository_dir/'packagesite.pkg').is_file()
+            or len(list(args.repository_dir.glob('os-dhcp-lease-alert-repo-*.pkg'))) != 1):
+        parser.error('--repository-dir requires Package mode and a flat signed repository with one bootstrap package')
+    if args.repository_dir:
+        mirrored = args.repository_dir/args.package.name
+        if not mirrored.is_file() or hashlib.sha256(mirrored.read_bytes()).digest() != hashlib.sha256(args.package.read_bytes()).digest():
+            parser.error('The signed repository mirror must contain the exact selected package bytes')
     Runner(args).run()
     return 0
 

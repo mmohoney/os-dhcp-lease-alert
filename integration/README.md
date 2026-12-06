@@ -19,10 +19,14 @@ From `C:\WIP\OPNsense`:
 .\lab\Invoke-LabTests.ps1 -Run -Suite Full
 
 # Test a native package already built for the guest's OPNsense release/ABI.
-.\lab\Invoke-LabTests.ps1 -Run -Mode Package -Suite Full -PackagePath C:\path\os-dhcp-lease-alert-0.1.1.pkg
+.\lab\Invoke-LabTests.ps1 -Run -Mode Package -Suite Full -PackagePath C:\path\os-dhcp-lease-alert-0.1.2.pkg
 
 # Optionally verify a real version upgrade before running the same checks.
 .\lab\Invoke-LabTests.ps1 -Run -Mode Package -Suite Full -PackagePath C:\path\new.pkg -UpgradeFrom C:\path\old.pkg
+
+# Also verify bootstrap, signed repository install and rejection of a wrong key.
+# MirrorDir holds the flat signed catalogue, matching main package and bootstrap.
+.\lab\Invoke-LabTests.ps1 -Run -Mode Package -Suite Full -PackagePath C:\path\new.pkg -RepositoryDir C:\path\MirrorDir
 ```
 
 The canonical entry point is `integration/Invoke-LabTests.ps1`. It accepts
@@ -37,8 +41,10 @@ Before starting, the runner verifies the dedicated VM's ID/path, both expected
 NIC MACs, and Internal LAN/Private WAN switch types. It refuses a running VM,
 unexpected identity/networking, occupied capture ports or missing host key file.
 It does not create VMs, change host networking, restore checkpoints or contact
-GitHub. Package mode accepts a local native package; signed repository installation
-and wrong-key rejection remain separate checks (`test-repository-trust.py`).
+GitHub. Package mode accepts a local native package. Optional `-RepositoryDir`
+serves a flat downloaded mirror on the isolated LAN, verifies the bootstrap's
+key against committed `repo.pub`, installs through a signed catalogue and rejects
+an unrelated key. The mirror must contain the exact selected package bytes.
 
 Each explicit live run backs up the previous guest configuration, alert history
 and Dnsmasq leases under `/root/codex-lab-runs/<run-id>`, then resets disposable

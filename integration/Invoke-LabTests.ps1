@@ -6,6 +6,7 @@ param(
     [string]$LabRoot = (Join-Path $PSScriptRoot '../../../lab'),
     [string]$PackagePath,
     [string]$UpgradeFrom,
+    [string]$RepositoryDir,
     [string]$Python
 )
 $ErrorActionPreference = 'Stop'
@@ -18,5 +19,6 @@ $runnerArgs = @((Join-Path $PSScriptRoot 'run_lab.py'), '--lab-root', $LabRoot,
 if ($Run) { $runnerArgs += '--run' }
 if ($PackagePath) { $runnerArgs += @('--package', $PackagePath) }
 if ($UpgradeFrom) { $runnerArgs += @('--upgrade-from', $UpgradeFrom) }
+if ($RepositoryDir) { $runnerArgs += @('--repository-dir', $RepositoryDir) }
 & $Python @runnerArgs
 if ($LASTEXITCODE -ne 0) { throw "Lab runner exited with code $LASTEXITCODE" }

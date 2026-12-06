@@ -15,7 +15,7 @@ import run_lab as lab
 class RunnerTests(unittest.TestCase):
     def args(self, root):
         return argparse.Namespace(lab_root=Path(root), mode='Source', suite='Quick',
-                                  package=None, upgrade_from=None, powershell='powershell.exe')
+                                  package=None, upgrade_from=None, repository_dir=None, powershell='powershell.exe')
 
     def info(self, root):
         return {'Name': lab.VM, 'Id': lab.VM_ID, 'Path': str(Path(root)/'vm'/lab.VM),
@@ -112,6 +112,18 @@ class RunnerTests(unittest.TestCase):
             with patch.object(runner, 'put'), patch.object(runner, 'guest', return_value='0.1.1'):
                 with self.assertRaisesRegex(AssertionError, 'version increase'):
                     runner.install()
+
+    def test_bootstrap_with_wrong_public_key_is_rejected_before_repository_access(self):
+        with tempfile.TemporaryDirectory() as root:
+            args = self.args(root)
+            args.repository_dir = Path(root)
+            (Path(root)/'os-dhcp-lease-alert-repo-0.1.2.pkg').write_bytes(b'fixture')
+            runner = lab.Runner(args)
+            runner.remote = '/root/codex-lab-runs/fixture'
+            with patch.object(runner, 'put'), patch.object(runner, 'guest', return_value='wrong public key') as guest:
+                with self.assertRaisesRegex(AssertionError, 'public key'):
+                    runner.signed_repository()
+            self.assertFalse(any('update' in call.args[0] for call in guest.call_args_list))
 
 
 if __name__ == '__main__':
